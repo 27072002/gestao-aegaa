@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-ao">
+<head>
+    <meta charset="UTF-8">
+    <title>AEGAA - Sistema de Gestão</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --aegaa-blue: #005a9c; --aegaa-green: #27ae60; --dark: #2c3e50; --danger: #c0392b; --warning: #f39c12; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #e9ecef; margin: 0; padding-bottom: 50px; }
+        
+        /* CABEÇALHO PERSONALIZADO */
+        .header-brand { 
+            background: white; 
+            padding: 30px 20px; 
+            text-align: center; 
+            border-bottom: 5px solid var(--aegaa-green);
+        }
+        .header-brand img { 
+            max-height: 100px; 
+            margin-bottom: 15px;
+        }
+        .header-brand h1 { 
+            margin: 0; 
+            color: var(--aegaa-blue); 
+            font-size: 2.2rem; /* DESTAQUE */
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .header-brand p { 
+            margin: 10px 0 0 0;
+            color: #555; 
+            font-size: 1rem; /* TAMANHO REDUZIDO */
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .navbar { background: var(--dark); color: white; padding: 10px; display: flex; justify-content: center; gap: 10px; position: sticky; top: 0; z-index: 100; }
+        .navbar button { background: none; border: 1px solid rgba(255,255,255,0.2); color: white; padding: 12px 20px; cursor: pointer; border-radius: 6px; font-weight: bold; }
+        .navbar button.active { background: var(--aegaa-green); border-color: var(--aegaa-green); }
+
+        .container { max-width: 1000px; margin: 30px auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .card { border: 1px solid #eee; padding: 25px; border-radius: 12px; margin-bottom: 25px; background: #fdfdfd; }
+        
+        label { display: block; font-weight: 700; margin-bottom: 8px; color: var(--dark); }
+        input, select { width: 100%; padding: 14px; border-radius: 8px; border: 2px solid #e0e0e0; box-sizing: border-box; margin-bottom: 15px; font-size: 1rem; }
+        
+        .btn { padding: 14px 25px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; color: white; transition: 0.3s; display: inline-block; }
+        .btn-blue { background: var(--aegaa-blue); }
+        .btn-green { background: var(--aegaa-green); }
+        .btn-danger { background: var(--danger); }
+        .btn-filter { background: #95a5a6; font-size: 0.85rem; width: auto; margin-right: 5px; }
+        .btn-filter.active { background: var(--dark); box-shadow: 0 0 0 3px var(--aegaa-green); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #f1f1f1; padding: 15px; text-align: left; }
+        th { background: #f8f9fa; color: var(--aegaa-blue); text-transform: uppercase; font-size: 0.8rem; }
+        
+        .status-badge { padding: 6px 12px; border-radius: 20px; color: white; font-size: 0.75rem; font-weight: bold; }
+        .bg-pago { background: var(--aegaa-green); }
+        .bg-divida { background: var(--danger); }
+        .bg-pendente { background: var(--warning); }
+
+        .hidden { display: none !important; }
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); display: flex; justify-content: center; align-items: center; z-index: 9999; }
+    </style>
+</head>
+<body>
+
+<div class="header-brand">
+    <img src="logo.png" alt="AEGAA" onerror="this.style.display='none'">
+    <h1>Associação dos Engenheiros e Gestores Ambientais de Angola</h1>
+    <p>Sistema de Controlo e Gestão de Quotas</p>
+</div>
+
+<div id="login-overlay" class="hidden">
+    <div class="card" style="width: 350px; text-align: center; border-top: 5px solid var(--aegaa-blue);">
+        <h3 style="color:var(--aegaa-blue)">Acesso Administrativo</h3>
+        <input type="text" id="adm-user" placeholder="Utilizador">
+        <input type="password" id="adm-pass" placeholder="Senha">
+        <button class="btn btn-blue" style="width:100%" onclick="tentarLogin()">ENTRAR NO SISTEMA</button>
+        <button class="btn" style="width:100%; background:#ccc; margin-top:10px; color:#333" onclick="fecharLogin()">VOLTAR</button>
+    </div>
+</div>
+
+<div class="navbar">
+    <button onclick="showPage('page-consulta')" id="nav-consulta" class="active">Minha Conta</button>
+    <button onclick="showPage('page-pagar')" id="nav-pagar">Pagar Quota</button>
+    <button onclick="abrirAdmin()" id="nav-adm">Painel de Gestão 🔐</button>
+</div>
+
+<div class="container">
+    
+    <div id="page-consulta" class="page">
+        <h2>Consulta de Membro</h2>
+        <div class="card">
+            <label>BI ou Código de Membro</label>
+            <input type="text" id="search-input" placeholder="Ex: 00123456LA012">
+            <button class="btn btn-blue" style="width:100%" onclick="consultarPrivado()">VERIFICAR MINHA SITUAÇÃO</button>
+        </div>
+        <div id="res-individual"></div>
+    </div>
+
+    <div id="page-pagar" class="page hidden">
+        <h2>Submeter Comprovativo</h2>
+        <div class="card">
+            <label>Seu Número de BI</label>
+            <input type="text" id="p-bi">
+            <label>Mês Correspondente</label>
+            <select id="p-mes">
+                <option>Janeiro</option><option>Fevereiro</option><option>Março</option>
+                <option>Abril</option><option>Maio</option><option>Junho</option>
+                <option>Julho</option><option>Agosto</option><option>Setembro</option>
+                <option>Outubro</option><option>Novembro</option><option>Dezembro</option>
+            </select>
+            <label>Anexar Comprovativo</label>
+            <input type="file" id="p-file">
+            <button class="btn btn-green" style="width:100%" onclick="submeterPagamento()">ENVIAR PARA VALIDAÇÃO</button>
+        </div>
+    </div>
+
+    <div id="page-adm" class="page hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2>Gestão Administrativa</h2>
+            <button class="btn btn-green" style="width:auto" onclick="exportarExcel()">EXPORTAR EXCEL</button>
+        </div>
+
+        <div class="card" style="background: #f0f7ff; border: 1px solid var(--aegaa-blue);">
+            <h3 style="color:var(--aegaa-blue)">+ Inscrição de Membro</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div><label>Nome Completo</label><input type="text" id="cad-nome"></div>
+                <div><label>BI</label><input type="text" id="cad-bi"></div>
+            </div>
+            <label>Categoria</label>
+            <select id="cad-grau">
+                <option value="2000">Engenheiro Ambiental (2000 Kz)</option>
+                <option value="2000">Técnico QSSA / HST (2000 Kz)</option>
+                <option value="1500">Técnico Médio (1500 Kz)</option>
+                <option value="500">Estudante / Aspirante (500 Kz)</option>
+            </select>
+            <button class="btn btn-blue" onclick="execCadastrar()">EFETUAR CADASTRO</button>
+        </div>
+
+        <h3>Validações Pendentes</h3>
+        <table id="table-analise">
+            <thead><tr><th>Data</th><th>Membro / BI</th><th>Mês</th><th>Ações</th></tr></thead>
+            <tbody id="lista-analise"></tbody>
+        </table>
+
+        <h3>Lista de Associados</h3>
+        <div style="margin-bottom:15px">
+            <button class="btn btn-filter active" id="f-todos" onclick="renderAdmin('todos')">Todos</button>
+            <button class="btn btn-filter" id="f-pagos" onclick="renderAdmin('pagos')">Em Dia</button>
+            <button class="btn btn-filter" id="f-divida" onclick="renderAdmin('divida')">Devedores</button>
+        </div>
+        <table id="table-geral">
+            <thead><tr><th>Cód.</th><th>Nome</th><th>BI</th><th>Estado</th><th>Dívida</th></tr></thead>
+            <tbody id="corpo-adm"></tbody>
+        </table>
+        
+        <button class="btn btn-danger" style="margin-top:40px; width:100%" onclick="logout()">SAIR</button>
+    </div>
+</div>
+
+<script>
+    const ADMINS = {"admin01":"aegaa24", "admin02":"aegaa24", "admin03":"aegaa24", "admin04":"aegaa24"};
+    let isAdmin = false;
+    let db = JSON.parse(localStorage.getItem('aegaa_final_db')) || { membros: [], analise: [], pagamentos: [] };
+    let filtroAtual = 'todos';
+
+    function showPage(id) {
+        if(id === 'page-adm' && !isAdmin) return abrirAdmin();
+        document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+        document.querySelectorAll('.navbar button').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.remove('hidden');
+        document.getElementById('nav-' + id.split('-')[1]).classList.add('active');
+        if(id === 'page-adm') renderAdmin(filtroAtual);
+    }
+
+    function abrirAdmin() { document.getElementById('login-overlay').classList.remove('hidden'); }
+    function fecharLogin() { document.getElementById('login-overlay').classList.add('hidden'); }
+
+    function tentarLogin() {
+        const u = document.getElementById('adm-user').value;
+        const p = document.getElementById('adm-pass').value;
+        if(ADMINS[u] && ADMINS[u] === p) { isAdmin = true; fecharLogin(); showPage('page-adm'); } 
+        else { alert("Credenciais Inválidas!"); }
+    }
+
+    function execCadastrar() {
+        const nome = document.getElementById('cad-nome').value.trim();
+        const bi = document.getElementById('cad-bi').value.trim();
+        const cota = document.getElementById('cad-grau').value;
+        const grau = document.getElementById('cad-grau').options[document.getElementById('cad-grau').selectedIndex].text;
+        if(!nome || !bi) return alert("Preencha Nome e BI!");
+        const codigo = nome.substring(0,2).toUpperCase() + (db.membros.length + 101);
+        db.membros.push({ codigo, nome, bi, grau, cota: parseInt(cota) });
+        save();
+        alert(`Membro ${nome} cadastrado com sucesso.`);
+        document.getElementById('cad-nome').value = ""; document.getElementById('cad-bi').value = "";
+        renderAdmin(filtroAtual);
+    }
+
+    function submeterPagamento() {
+        const bi = document.getElementById('p-bi').value.trim();
+        const mes = document.getElementById('p-mes').value;
+        const file = document.getElementById('p-file').files[0];
+        const membro = db.membros.find(m => m.bi === bi);
+        if(!membro) return alert("BI não cadastrado.");
+        if(!file) return alert("Anexe o comprovativo.");
+        db.analise.push({ id: Date.now(), bi, nome: membro.nome, mes, status: "PENDENTE", data: new Date().toLocaleDateString() });
+        save();
+        alert("Enviado para análise.");
+        showPage('page-consulta');
+    }
+
+    function consultarPrivado() {
+        const input = document.getElementById('search-input').value.trim();
+        const m = db.membros.find(x => x.bi === input || x.codigo === input);
+        const res = document.getElementById('res-individual');
+        if(!m) return res.innerHTML = "<p style='color:red'>Registo não encontrado.</p>";
+        const hist = [...db.analise, ...db.pagamentos].filter(p => p.bi === m.bi);
+        res.innerHTML = `<div class='card'><h3>${m.nome}</h3><p>BI: ${m.bi}</p>
+        <table><tr><th>Mês</th><th>Estado</th></tr>
+        ${hist.map(h=>`<tr><td>${h.mes}</td><td><span class='status-badge ${h.status.toLowerCase()}'>${h.status}</span></td></tr>`).join('')}
+        </table></div>`;
+    }
+
+    function renderAdmin(filtro) {
+        filtroAtual = filtro;
+        const mesAtual = new Date().getMonth() + 1;
+        document.getElementById('lista-analise').innerHTML = db.analise.filter(a => a.status === 'PENDENTE').map(a => `
+            <tr><td>${a.data}</td><td>${a.nome}<br><small>${a.bi}</small></td><td>${a.mes}</td>
+            <td><button class="btn btn-green" style="padding:5px" onclick="parecer(${a.id}, 'ACEITE')">Aprovar</button> 
+                <button class="btn btn-danger" style="padding:5px" onclick="parecer(${a.id}, 'REJEITADO')">Rejeitar</button></td></tr>
+        `).join('');
+        document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
+        document.getElementById('f-'+filtro).classList.add('active');
+        document.getElementById('corpo-adm').innerHTML = db.membros.map(m => {
+            const pagos = db.pagamentos.filter(p => p.bi === m.bi && p.status === 'ACEITE').length;
+            const divida = (mesAtual - pagos) * m.cota;
+            const devedor = divida > 0;
+            if(filtro === 'pagos' && devedor) return '';
+            if(filtro === 'divida' && !devedor) return '';
+            return `<tr><td>${m.codigo}</td><td>${m.nome}</td><td>${m.bi}</td>
+            <td><span class='status-badge ${devedor?'bg-divida':'bg-pago'}'>${devedor?'DÍVIDA':'EM DIA'}</span></td>
+            <td>${divida.toLocaleString()} Kz</td></tr>`;
+        }).join('');
+    }
+
+    function parecer(id, status) {
+        const idx = db.analise.findIndex(a => a.id === id);
+        db.analise[idx].status = status;
+        db.pagamentos.push(db.analise.splice(idx, 1)[0]);
+        save(); renderAdmin(filtroAtual);
+    }
+
+    function save() { localStorage.setItem('aegaa_final_db', JSON.stringify(db)); }
+    function logout() { isAdmin = false; location.reload(); }
+    function exportarExcel() {
+        const data = db.membros.map(m => {
+            const pagos = db.pagamentos.filter(p => p.bi === m.bi && p.status === 'ACEITE').length;
+            const mesAtual = new Date().getMonth() + 1;
+            return { "Nome": m.nome, "BI": m.bi, "Grau": m.grau, "Dívida": (mesAtual-pagos)*m.cota };
+        });
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Relatório");
+        XLSX.writeFile(wb, "AEGAA_Relatorio.xlsx");
+    }
+</script>
+</body>
+</html>
